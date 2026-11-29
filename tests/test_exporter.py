@@ -1,12 +1,23 @@
-"""Unit tests for DOCSIS parsing and per-channel processing in exporter.py."""
+"""Unit tests for DOCSIS requests and channel processing."""
+
+from unittest.mock import Mock
 
 import pytest
+from requests import Response
 
 from exporter import FritzboxCollector
 
 
 def _value(metric, **labels) -> float:
     return metric.labels(**labels)._value.get()
+
+
+def _response(status: int, content_type: str, body: bytes) -> Response:
+    response = Response()
+    response.status_code = status
+    response.headers["Content-Type"] = content_type
+    response._content = body
+    return response
 
 
 class TestParseFrequency:
@@ -27,6 +38,78 @@ class TestParseFrequency:
     )
     def test_formats(self, collector: FritzboxCollector, raw, expected) -> None:
         assert collector._parse_frequency(raw) == expected
+
+
+class TestDataLuaSession:
+    @pytest.mark.parametrize(
+        ("status", "content_type", "body"),
+        [
+            (200, "text/html; charset=utf-8", b"<html>Login</html>"),
+            (401, "text/plain", b"Unauthorized"),
+            (403, "text/plain", b"Forbidden"),
+            (200, "application/json", b'{"error": true}'),
+        ],
+    )
+    def test_refresh_replays_request(
+        self,
+        collector: FritzboxCollector,
+        monkeypatch: pytest.MonkeyPatch,
+        status: int,
+        content_type: str,
+        body: bytes,
+    ) -> None:
+        post = Mock(
+            side_effect=[
+                _response(status, content_type, body),
+                _response(200, "application/json", b'{"data": {}}'),
+            ]
+        )
+        get_sid = Mock(return_value="fresh")
+        monkeypatch.setattr(collector, "_cached_sid", "expired")
+        monkeypatch.setattr(collector, "get_sid", get_sid)
+        monkeypatch.setattr(collector._http_session, "post", post)
+
+        assert collector._call_data_lua("expired", "docInfo", "channels") == {
+            "data": {}
+        }
+        get_sid.assert_called_once_with(force_refresh=True)
+        assert [request.kwargs["data"] for request in post.call_args_list] == [
+            {"xhr": 1, "sid": "expired", "page": "docInfo", "xhrId": "channels"},
+            {"xhr": 1, "sid": "fresh", "page": "docInfo", "xhrId": "channels"},
+        ]
+
+    @pytest.mark.parametrize(
+        ("status", "renewed_sid", "expected_posts", "expected_cached_sid"),
+        [(200, None, 1, None), (200, "fresh", 2, None), (503, None, 1, "expired")],
+    )
+    def test_unsuccessful_request(
+        self,
+        collector: FritzboxCollector,
+        monkeypatch: pytest.MonkeyPatch,
+        status: int,
+        renewed_sid: str | None,
+        expected_posts: int,
+        expected_cached_sid: str | None,
+    ) -> None:
+        post = Mock(return_value=_response(status, "text/html", b"<html></html>"))
+
+        def renew(**_kwargs: bool) -> str | None:
+            if renewed_sid:
+                collector._cached_sid = renewed_sid
+            return renewed_sid
+
+        get_sid = Mock(side_effect=renew)
+        monkeypatch.setattr(collector, "_cached_sid", "expired")
+        monkeypatch.setattr(collector, "get_sid", get_sid)
+        monkeypatch.setattr(collector._http_session, "post", post)
+
+        assert collector._call_data_lua("expired", "docInfo") is None
+        assert post.call_count == expected_posts
+        if status == 200:
+            get_sid.assert_called_once_with(force_refresh=True)
+        else:
+            get_sid.assert_not_called()
+        assert collector._cached_sid == expected_cached_sid
 
 
 class TestUpstreamChannel:
