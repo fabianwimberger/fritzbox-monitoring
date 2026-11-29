@@ -193,29 +193,33 @@ class FritzboxCollector(Collector):
             return None
 
     def _call_data_lua(self, sid, page, xhrid="all", retry_on_auth_fail=True):
-        """Call data.lua endpoint and return JSON response. Refreshes auth on 403/invalid session."""
         try:
             response = self._http_session.post(
                 f"http://{self.fritzbox_ip}/data.lua",
                 data={"xhr": 1, "sid": sid, "page": page, "xhrId": xhrid},
                 timeout=10,
             )
-            result = response.json()
+            content_type = response.headers.get("Content-Type", "").partition(";")[0]
+            # An expired SID can return a login page with HTTP 200.
+            if response.status_code not in (401, 403) and not (
+                response.status_code == 200
+                and content_type.strip().lower() == "text/html"
+            ):
+                response.raise_for_status()
+                result = response.json()
+                if not (isinstance(result, dict) and result.get("error")):
+                    return result
 
-            # Detect auth failure (FritzBox returns error in JSON for invalid sessions)
-            if (
-                isinstance(result, dict) and result.get("error")
-            ) or response.status_code == 403:
-                if retry_on_auth_fail:
-                    logger.info("Session expired, re-authenticating...")
-                    new_sid = self.get_sid(force_refresh=True)
-                    if new_sid:
-                        return self._call_data_lua(
-                            new_sid, page, xhrid, retry_on_auth_fail=False
-                        )
-                return None
-
-            return result
+            if self._cached_sid == sid:
+                self._cached_sid = None
+            if retry_on_auth_fail:
+                logger.info("Session expired, re-authenticating...")
+                new_sid = self.get_sid(force_refresh=True)
+                if new_sid:
+                    return self._call_data_lua(
+                        new_sid, page, xhrid, retry_on_auth_fail=False
+                    )
+            return None
         except Exception as e:
             logger.error(f"data.lua?page={page} failed: {e}")
             return None
