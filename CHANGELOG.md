@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.3.2] - 2026-12-19
+
+Restores DOCSIS metrics after the FRITZ!Box session expires.
+
+### Fixes
+
+- When the session expired, the FRITZ!Box could answer with its login page instead of an error. The exporter kept using the old session, so DOCSIS metrics stayed missing until it was restarted. It now logs in again and repeats the request.
+
+### Documentation & Links
+
+- [README](https://github.com/fabianwimberger/fritzbox-monitoring#readme)
+- [Full changelog](https://github.com/fabianwimberger/fritzbox-monitoring/compare/v1.3.1...v1.3.2)
+
 ## [v1.3.1] - 2026-11-06
 
 Keeps the Docker build green on dependency pull requests and updates the toolchain.
