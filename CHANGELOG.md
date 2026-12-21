@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.3.3] - 2026-12-21
+
+Updates prometheus-client and the development tools.
+
+### Dependencies
+
+- prometheus-client 0.26.0 → 0.27.0.
+- ruff 0.17.7 → 0.17.8, mypy 2.4.1 → 2.5.0.
+
+### Documentation & Links
+
+- [README](https://github.com/fabianwimberger/fritzbox-monitoring#readme)
+- [Full changelog](https://github.com/fabianwimberger/fritzbox-monitoring/compare/v1.3.2...v1.3.3)
+
 ## [v1.3.2] - 2026-12-19
 
 Restores DOCSIS metrics after the FRITZ!Box session expires.
