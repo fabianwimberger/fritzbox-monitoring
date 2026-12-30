@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.3.4] - 2026-12-30
+
+Channel frequencies are exported at the right scale, and a failed login is reported.
+
+### Fixes
+
+- Frequencies that the FRITZ!Box sends without a unit are read as MHz. They were 1000 times too low. Values already stored in Prometheus keep the old scale, so the Frequencies graph jumps once after the update.
+- `fritzbox_up` goes to `0` when the login fails. Before, it kept its last value.
+
+### Documentation & Links
+
+- [README](https://github.com/fabianwimberger/fritzbox-monitoring#readme)
+- [Full changelog](https://github.com/fabianwimberger/fritzbox-monitoring/compare/v1.3.3...v1.3.4)
+
 ## [v1.3.3] - 2026-12-21
 
 Updates prometheus-client and the development tools.
