@@ -31,7 +31,7 @@ A channel appears in the error counters after its first counted error.
 
 | Metric | Description |
 |--------|-------------|
-| `fritzbox_up` | `1` after a successful DOCSIS read, `0` after a failed one. A failed login leaves the last value |
+| `fritzbox_up` | `1` after a successful DOCSIS read, `0` after a failed one or a failed login |
 | `fritzbox_scrape_duration_seconds` | Duration of the last read |
 
 ## Connection speeds
