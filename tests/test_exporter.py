@@ -31,6 +31,12 @@ class TestParseFrequency:
             ("1.2 GHz", 1_200_000_000),
             ("300 kHz", 300_000),
             ("36,5 MHz", 36_500_000),
+            ("114.000", 114_000_000),
+            ("31.600", 31_600_000),
+            ("50,800", 50_800_000),
+            ("1794.000", 1_794_000_000),
+            ("602", 602_000_000),
+            ("300 Hz", 300),
             ("not a frequency", None),
             ("", None),
             (None, None),
@@ -110,6 +116,19 @@ class TestDataLuaSession:
         else:
             get_sid.assert_not_called()
         assert collector._cached_sid == expected_cached_sid
+
+
+class TestLoginFailure:
+    @pytest.mark.parametrize("sid", [None, "0000000000000000"])
+    def test_sets_up_to_zero(
+        self, collector: FritzboxCollector, monkeypatch, sid
+    ) -> None:
+        monkeypatch.setattr(collector, "get_sid", Mock(return_value=sid))
+        collector.up.set(1)
+
+        collector.collect_fritzbox_data_all()
+
+        assert collector.up._value.get() == 0
 
 
 class TestUpstreamChannel:

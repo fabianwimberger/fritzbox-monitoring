@@ -231,6 +231,7 @@ class FritzboxCollector(Collector):
         sid = self.get_sid()
         if not sid or sid == "0000000000000000":
             logger.error("Authentication failed")
+            self.up.set(0)
             return
         timings.append(f"auth={(time.time() - auth_start) * 1000:.0f}ms")
 
@@ -603,6 +604,7 @@ class FritzboxCollector(Collector):
         - "36.000.000 Hz" (German with dots)
         - "36,000,000" (US format with commas)
         - "36000000"
+        - "114.000" (no unit: MHz, as sent by data.lua)
         Returns frequency as integer (Hz) or None if parsing fails.
         """
         try:
@@ -629,8 +631,13 @@ class FritzboxCollector(Collector):
                 value = float(num_str.replace(",", "."))
             else:
                 value = float(num_str.replace(".", "").replace(",", ""))
+                # DOCSIS channels lie between 5 and 1800 MHz, so a small number
+                # without a unit cannot be Hz
+                mhz = float(num_str.replace(",", "."))
+                if "hz" not in unit and mhz < 10_000:
+                    value, multiplier = mhz, 1_000_000
 
-            return int(value * multiplier)
+            return round(value * multiplier)
         except (ValueError, AttributeError) as e:
             logger.warning(f"Failed to parse frequency '{freq_str}': {e}")
             return None
